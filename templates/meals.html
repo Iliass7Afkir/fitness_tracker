@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mes repas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body { font-family: Arial; background: #f4f4f9; margin:0; padding:0; }
+        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+        .card { background:#fff; border-radius:10px; padding:20px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+        h2,h3 { margin-top:0; color:#333; }
+        form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+        form label { width:120px; font-weight:bold; }
+        form select, form input { flex:1; padding:8px; border-radius:5px; border:1px solid #ccc; }
+        form button { padding:10px 20px; background:#4CAF50; color:white; border:none; border-radius:5px; cursor:pointer; transition:.3s; }
+        form button:hover { background:#45a049; }
+        table { width:100%; border-collapse:collapse; margin-top:15px; }
+        table th, table td { padding:12px; text-align:center; }
+        table th { background:#4CAF50; color:white; }
+        table tr:nth-child(even) { background:#f9f9f9; }
+        .total { font-weight:bold; margin-top:10px; }
+        @media (max-width:600px) { form { flex-direction:column; } form label { width:100%; } }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="card">
+        <h2>Ajouter un repas</h2>
+        <form method="POST">
+            <label>Aliment:</label>
+            <select name="food_id" required>
+    {% for food in foods %}
+        <option value="{{ food['id'] }}">{{ food['name'] }} - {{ food['calories'] }} kcal / 100g</option>
+    {% endfor %}
+</select>
+
+
+            <label>Quantité (g):</label>
+            <input type="number" name="quantity" step="any" required>
+
+            <button type="submit">Ajouter</button>
+        </form>
+        <form method="POST" action="/meals/reset" onsubmit="return confirm('Voulez-vous vraiment supprimer tous les repas du jour ?');">
+    <button type="submit" class="reset-btn">Réinitialiser repas du jour</button>
+</form>
+
+    </div>
+
+    <div class="card">
+        <h3>Repas du jour</h3>
+        {% if meals_today %}
+        <table>
+            <tr>
+                <th>Aliment</th>
+                <th>Quantité (g)</th>
+                <th>Calories</th>
+                <th>Protéines</th>
+                <th>Glucides</th>
+                <th>Lipides</th>
+            </tr>
+            {% for m in meals_today %}
+            <tr>
+                <td>{{ m['name'] }}</td>
+                <td>{{ m['quantity'] }}</td>
+                <td>{{ (m['calories']*m['quantity']/100)|round(2) }}</td>
+                <td>{{ (m['protein']*m['quantity']/100)|round(2) }}</td>
+                <td>{{ (m['carbs']*m['quantity']/100)|round(2) }}</td>
+                <td>{{ (m['fats']*m['quantity']/100)|round(2) }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        <div class="total">
+            <p>Calories totales: {{ total_cal }} kcal</p>
+            <p>Protéines totales: {{ total_protein }} g</p>
+            <p>Glucides totales: {{ total_carbs }} g</p>
+            <p>Lipides totales: {{ total_fats }} g</p>
+        </div>
+        {% else %}
+            <p>Aucun repas ajouté aujourd'hui.</p>
+        {% endif %}
+    </div>
+
+</div>
+</body>
+</html>

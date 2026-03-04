@@ -1,0 +1,29 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+<nav>...</nav>
+
+<div class="container">
+
+    <div class="card">
+        <h2>➕ Ajouter un aliment</h2>
+        <form method="POST">
+            <input name="name" placeholder="Nom de l'aliment">
+            <input name="calories" placeholder="Calories / 100g">
+            <input name="protein" placeholder="Protéines (g)">
+            <input name="carbs" placeholder="Glucides (g)">
+            <input name="fats" placeholder="Lipides (g)">
+            <button>Ajouter</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>📋 Base des aliments</h2>
+        {% for food in foods %}
+        <div class="list-item">
+            <strong>{{ food[1] }}</strong> — {{ food[2] }} kcal  
+            (P {{ food[3] }} | C {{ food[4] }} | L {{ food[5] }})
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
