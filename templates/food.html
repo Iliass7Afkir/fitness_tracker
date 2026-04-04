@@ -1,29 +1,163 @@
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% extends "base.html" %}
+{% block title %}Aliments — FitTracker{% endblock %}
 
-<nav>...</nav>
+{% block content %}
 
-<div class="container">
-
-    <div class="card">
-        <h2>➕ Ajouter un aliment</h2>
-        <form method="POST">
-            <input name="name" placeholder="Nom de l'aliment">
-            <input name="calories" placeholder="Calories / 100g">
-            <input name="protein" placeholder="Protéines (g)">
-            <input name="carbs" placeholder="Glucides (g)">
-            <input name="fats" placeholder="Lipides (g)">
-            <button>Ajouter</button>
-        </form>
-    </div>
-
-    <div class="card">
-        <h2>📋 Base des aliments</h2>
-        {% for food in foods %}
-        <div class="list-item">
-            <strong>{{ food[1] }}</strong> — {{ food[2] }} kcal  
-            (P {{ food[3] }} | C {{ food[4] }} | L {{ food[5] }})
-        </div>
-        {% endfor %}
-    </div>
-
+<div class="page-header">
+    <h1>🥗 Base d'Aliments</h1>
+    <span class="badge badge-blue">{{ foods | length }} aliments</span>
 </div>
+
+<!-- Add Form -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">➕ Ajouter un aliment <small style="font-weight:400; color:var(--text-muted); font-size:13px;">(valeurs pour 100g)</small></h3>
+    <form method="POST">
+        <div class="form-grid">
+            <div class="form-group" style="grid-column: span 2;">
+                <label>Nom</label>
+                <input type="text" name="name" required placeholder="ex: Riz blanc cuit">
+            </div>
+            <div class="form-group">
+                <label>Calories (kcal)</label>
+                <input type="number" name="calories" step="any" required placeholder="ex: 130">
+            </div>
+            <div class="form-group">
+                <label>Protéines (g)</label>
+                <input type="number" name="protein" step="any" required placeholder="ex: 2.7">
+            </div>
+            <div class="form-group">
+                <label>Glucides (g)</label>
+                <input type="number" name="carbs" step="any" required placeholder="ex: 28">
+            </div>
+            <div class="form-group">
+                <label>Lipides (g)</label>
+                <input type="number" name="fats" step="any" required placeholder="ex: 0.3">
+            </div>
+            <div class="form-group">
+                <label>Fibres (g)</label>
+                <input type="number" name="fiber" step="any" value="0" placeholder="ex: 1.8">
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">➕ Ajouter</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Search -->
+<div style="margin-bottom:16px;">
+    <input type="text" id="food-filter"
+           placeholder="🔍 Rechercher dans la liste..."
+           oninput="filterTable(this.value)"
+           style="width:100%; padding:12px 16px; border:1.5px solid var(--border);
+                  border-radius:12px; font-size:15px; font-family:inherit;">
+</div>
+
+<!-- Table -->
+<div class="card" style="padding:0; overflow:hidden;">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="padding-left:20px;">Aliment</th>
+                    <th>kcal/100g</th>
+                    <th>Prot (g)</th>
+                    <th>Gluc (g)</th>
+                    <th>Lip (g)</th>
+                    <th>Fibr (g)</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="food-tbody">
+            {% for f in foods %}
+            <tr data-name="{{ f['name'] | lower }}">
+                <td style="padding-left:20px;"><strong>{{ f['name'] }}</strong></td>
+                <td>
+                    <span class="badge {% if f['calories'] > 400 %}badge-red
+                                       {% elif f['calories'] > 200 %}badge-yellow
+                                       {% else %}badge-green{% endif %}">
+                        {{ f['calories'] }}
+                    </span>
+                </td>
+                <td>{{ f['protein'] }}</td>
+                <td>{{ f['carbs'] }}</td>
+                <td>{{ f['fats'] }}</td>
+                <td>{{ f['fiber'] or 0 }}</td>
+                <td style="white-space:nowrap;">
+                    <!-- Edit inline toggle -->
+                    <button type="button" class="btn btn-ghost btn-sm"
+                            onclick="toggleEdit({{ f['id'] }})">✏️</button>
+                    <form method="POST" action="/food/delete/{{ f['id'] }}" style="display:inline;"
+                          onsubmit="return confirm('Supprimer {{ f['name'] }} ?')">
+                        <button type="submit" class="btn btn-danger btn-sm">✕</button>
+                    </form>
+                </td>
+            </tr>
+            <!-- Edit row (hidden by default) -->
+            <tr id="edit-{{ f['id'] }}" style="display:none; background:#f9fafb;">
+                <td colspan="7" style="padding:14px 20px;">
+                    <form method="POST" action="/food/edit/{{ f['id'] }}">
+                        <div class="form-grid">
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label>Nom</label>
+                                <input type="text" name="name" value="{{ f['name'] }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Calories</label>
+                                <input type="number" name="calories" step="any" value="{{ f['calories'] }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Protéines</label>
+                                <input type="number" name="protein" step="any" value="{{ f['protein'] }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Glucides</label>
+                                <input type="number" name="carbs" step="any" value="{{ f['carbs'] }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Lipides</label>
+                                <input type="number" name="fats" step="any" value="{{ f['fats'] }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Fibres</label>
+                                <input type="number" name="fiber" step="any" value="{{ f['fiber'] or 0 }}">
+                            </div>
+                            <div class="form-group" style="justify-content:flex-end; gap:6px; flex-direction:row;">
+                                <button type="submit" class="btn btn-success btn-sm">💾 Sauvegarder</button>
+                                <button type="button" class="btn btn-ghost btn-sm"
+                                        onclick="toggleEdit({{ f['id'] }})">Annuler</button>
+                            </div>
+                        </div>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterTable(q) {
+    q = q.toLowerCase().trim();
+    document.querySelectorAll('#food-tbody tr[data-name]').forEach(row => {
+        const show = !q || row.dataset.name.includes(q);
+        row.style.display = show ? '' : 'none';
+        // Hide its edit row too
+        const id = row.querySelector('button[onclick]')?.getAttribute('onclick')?.match(/\d+/)?.[0];
+        if (id) {
+            const editRow = document.getElementById('edit-' + id);
+            if (editRow) editRow.style.display = 'none';
+        }
+    });
+}
+
+function toggleEdit(id) {
+    const row = document.getElementById('edit-' + id);
+    row.style.display = row.style.display === 'none' ? '' : 'none';
+}
+</script>
+{% endblock %}

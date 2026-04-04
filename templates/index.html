@@ -1,23 +1,291 @@
-<!DOCTYPE html>
-<html>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% extends "base.html" %}
+{% block title %}Dashboard — FitTracker{% endblock %}
 
-<head>
-    <title>Fitness Tracker</title>
-</head>
-<body>
+{% block content %}
 
-<nav>
-    <strong>🏋️ Fitness Tracker</strong>
+<!-- Header -->
+<div class="page-header">
     <div>
-        <a href="/">Home</a>
-        <a href="/food">Food</a>
-        <a href="/meals">Meals</a>
-        <a href="/profile">Profil</a>
-        <a href="/training">Training</a>
+        <h1>Bonjour 👋</h1>
+        <p class="date-label">{{ today }}</p>
     </div>
-</nav>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        {% if streak > 0 %}
+        <div class="streak-badge">🔥 {{ streak }} jour{% if streak > 1 %}s{% endif %}</div>
+        {% endif %}
+        {% if goal == 'bulk' %}
+        <span class="badge badge-purple">📈 Prise de masse</span>
+        {% elif goal == 'cut' %}
+        <span class="badge badge-red">🔥 Sèche</span>
+        {% elif goal == 'maintain' %}
+        <span class="badge badge-green">⚖️ Maintien</span>
+        {% endif %}
+        {% if not has_profile %}
+        <a href="/profile" class="btn btn-primary btn-sm">⚠️ Configurer profil</a>
+        {% endif %}
+    </div>
+</div>
 
+{% if not has_profile %}
+<div class="alert alert-warning">
+    ⚠️ Renseigne ton profil pour activer les objectifs nutritionnels.
+    <a href="/profile">Configurer →</a>
+</div>
+{% endif %}
 
-</body>
-</html>
+<!-- Row 1: Net Calories + Macros -->
+<div class="grid-2">
+
+    <!-- Calories Card -->
+    <div class="card net-cal-card">
+        <div style="font-size:13px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em;">Calories aujourd'hui</div>
+        {% set remaining = target_cal - total_cal %}
+        <div class="net-cal-big {% if cal_pct > 100 %}over{% elif cal_pct >= 80 %}good{% else %}warn{% endif %}" style="margin:8px 0 4px;">
+            {{ total_cal }}
+        </div>
+        <div style="font-size:13px; color:var(--text-muted);">
+            / {{ target_cal }} kcal objectif
+        </div>
+
+        {% if target_cal %}
+        <div style="margin:14px 0 8px;">
+            <div class="progress-bar" style="height:11px;">
+                <div class="progress-fill {% if cal_pct > 100 %}red{% elif cal_pct >= 80 %}green{% else %}yellow{% endif %}"
+                     style="width:{{ cal_pct }}%"></div>
+            </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); text-align:right;">
+            {% if remaining > 0 %}
+                Reste <strong style="color:var(--text);">{{ remaining }} kcal</strong>
+            {% else %}
+                Dépassé de <strong style="color:var(--danger);">{{ -remaining }} kcal</strong>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="net-row">
+            <span>🍽️ Mangé: <strong>{{ total_cal }}</strong></span>
+            <span>🏃 Brûlé: <strong>{{ total_burned }}</strong></span>
+            <span>📊 Net: <strong>{{ net_cal }}</strong></span>
+        </div>
+
+        <div style="margin-top:14px;">
+            <a href="/meals" class="btn btn-primary btn-sm">+ Ajouter repas</a>
+        </div>
+    </div>
+
+    <!-- Macros Card -->
+    <div class="card">
+        <div class="card-header">
+            <h3>🧪 Macros du jour</h3>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-label">
+                <strong>💪 Protéines</strong>
+                <span>{{ total_protein }}g / {{ target_protein }}g</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill blue" style="width:{{ protein_pct }}%"></div>
+            </div>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-label">
+                <strong>⚡ Glucides</strong>
+                <span>{{ total_carbs }}g / {{ target_carbs }}g</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill yellow" style="width:{{ carbs_pct }}%"></div>
+            </div>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-label">
+                <strong>🥑 Lipides</strong>
+                <span>{{ total_fats }}g / {{ target_fats }}g</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill red" style="width:{{ fats_pct }}%"></div>
+            </div>
+        </div>
+
+        {% if total_fiber > 0 %}
+        <div class="progress-wrap">
+            <div class="progress-label">
+                <strong>🌿 Fibres</strong>
+                <span>{{ total_fiber }}g / 25g</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill teal" style="width:{{ [total_fiber * 4, 100] | min | int }}%"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if total_cal > 0 %}
+        <div class="chart-wrap-sm" style="margin-top:14px;">
+            <canvas id="macroDonut"></canvas>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Row 2: Water + Workout -->
+<div class="grid-2">
+
+    <!-- Water -->
+    <div class="card">
+        <div class="card-header">
+            <h3>💧 Hydratation</h3>
+            <span style="font-size:14px; color:var(--text-muted);">
+                {{ water_today }} / {{ water_goal }} ml
+                {% if water_pct >= 100 %}<span class="badge badge-green" style="margin-left:6px;">✓</span>{% endif %}
+            </span>
+        </div>
+
+        <div class="progress-bar" style="height:13px; margin-bottom:14px;">
+            <div class="progress-fill teal" style="width:{{ water_pct }}%"></div>
+        </div>
+
+        <div class="water-btns">
+            {% for amount, label in [(150,'☕ 150ml'), (250,'🥤 250ml'), (330,'🧃 330ml'), (500,'🍶 500ml'), (750,'🫙 750ml')] %}
+            <form method="POST" action="/water/add" style="display:inline;">
+                <input type="hidden" name="amount" value="{{ amount }}">
+                <button type="submit" class="water-btn">{{ label }}</button>
+            </form>
+            {% endfor %}
+        </div>
+
+        {% if water_today > 0 %}
+        <form method="POST" action="/water/reset" style="margin-top:10px;">
+            <button type="submit" class="btn btn-ghost btn-sm"
+                    onclick="return confirm('Remettre à zéro l\'eau du jour ?')">↺ Réinitialiser</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <!-- Workouts -->
+    <div class="card">
+        <div class="card-header">
+            <h3>🏋️ Entraînements</h3>
+            <a href="/training" class="btn btn-primary btn-sm">+ Ajouter</a>
+        </div>
+
+        {% if workouts_today %}
+            {% for w in workouts_today %}
+            <div style="display:flex; justify-content:space-between; align-items:center;
+                        padding:9px 0; border-bottom:1px solid var(--border);">
+                <div>
+                    <strong>{{ w['name'] }}</strong>
+                    <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">
+                        {{ w['duration'] }} min
+                    </span>
+                </div>
+                <span class="badge badge-red">
+                    🔥 {{ (w['calories_burn'] * w['duration']) | round | int }} kcal
+                </span>
+            </div>
+            {% endfor %}
+            <div style="margin-top:10px; font-size:14px; font-weight:700; color:var(--danger);">
+                Total brûlé : {{ total_burned }} kcal
+            </div>
+        {% else %}
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:10px;">
+                Aucun entraînement aujourd'hui.
+            </p>
+            <a href="/training" class="btn btn-ghost btn-sm">Aller au training →</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Weekly Chart -->
+{% if weekly_calories %}
+<div class="card">
+    <div class="card-header">
+        <h3>📈 Calories — 7 derniers jours</h3>
+        <a href="/progress" style="font-size:14px; color:var(--primary); font-weight:600;">
+            Voir tout →
+        </a>
+    </div>
+    <div class="chart-wrap">
+        <canvas id="weeklyChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if total_cal > 0 %}
+// Macro donut
+new Chart(document.getElementById('macroDonut').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Protéines', 'Glucides', 'Lipides'],
+        datasets: [{
+            data: [{{ total_protein }}, {{ total_carbs }}, {{ total_fats }}],
+            backgroundColor: ['#2563eb', '#f59e0b', '#ef4444'],
+            borderWidth: 0,
+            hoverOffset: 6,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+            legend: { position: 'right', labels: { font: { size: 12 }, padding: 12 } },
+            tooltip: { callbacks: { label: c => c.label + ': ' + c.raw + 'g' } }
+        }
+    }
+});
+{% endif %}
+
+{% if weekly_calories %}
+new Chart(document.getElementById('weeklyChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: {{ weekly_labels | tojson }},
+        datasets: [{
+            label: 'Calories',
+            data: {{ weekly_calories | tojson }},
+            backgroundColor: weekly_data => {
+                const v = weekly_data.raw;
+                const target = {{ target_cal or 0 }};
+                if (!target) return 'rgba(37,99,235,0.7)';
+                return v > target ? 'rgba(239,68,68,0.7)' : 'rgba(37,99,235,0.7)';
+            },
+            borderRadius: 8,
+            borderSkipped: false,
+        }{% if target_cal %}, {
+            label: 'Objectif',
+            data: Array({{ weekly_calories | length }}).fill({{ target_cal }}),
+            type: 'line',
+            borderColor: 'rgba(16,185,129,0.8)',
+            borderWidth: 2,
+            borderDash: [6, 4],
+            pointRadius: 0,
+            fill: false,
+        }{% endif %}]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: {% if target_cal %}true{% else %}false{% endif %} },
+            tooltip: { callbacks: { label: c => c.raw + ' kcal' } }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                grid: { color: '#f3f4f6' },
+                ticks: { callback: v => v + ' kcal' }
+            },
+            x: { grid: { display: false } }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

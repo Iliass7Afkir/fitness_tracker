@@ -1,31 +1,243 @@
-<!DOCTYPE html>
-<html lang="en">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% extends "base.html" %}
+{% block title %}Training — FitTracker{% endblock %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    <h2>Entraînement</h2>
+{% block content %}
 
-<form method="POST">
-    Exercice:
-    <select name="exercise_id">
-        {% for ex in exercises %}
-        <option value="{{ ex[0] }}">{{ ex[1] }}</option>
-        {% endfor %}
-    </select>
+<div class="page-header">
+    <h1>🏋️ Training</h1>
+</div>
 
-    Durée (min):
-    <input type="number" name="duration">
+<!-- Weekly Stats -->
+<div class="grid-3" style="margin-bottom:20px;">
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--danger);">{{ weekly_burned }}</div>
+        <div class="stat-label">kcal brûlées (7 jours)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--success);">{{ weekly_sessions }}</div>
+        <div class="stat-label">séances cette semaine</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--primary);">{{ workout_history | length }}</div>
+        <div class="stat-label">séances (30 derniers j.)</div>
+    </div>
+</div>
 
-    <button type="submit">Ajouter</button>
-</form>
+<!-- Add Workout -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">➕ Enregistrer un entraînement</h3>
 
-{% if calories %}
-<p>Calories brûlées : {{ calories }} kcal</p>
-{% endif %}
-</body>
-</html>
+    {% if result %}
+    <div class="alert alert-success" style="margin-bottom:16px;">
+        ✅ <strong>{{ result['name'] }}</strong> enregistré —
+        {% if result['category'] == 'musculation' %}
+            {{ result['sets'] }}×{{ result['reps'] }}
+            {% if result['weight'] %} @ {{ result['weight'] }}kg{% endif %}
+        {% else %}
+            {{ result['duration'] }} min
+        {% endif %}
+        — 🔥 <strong>{{ result['calories'] }} kcal</strong>
+    </div>
+    {% endif %}
+
+    <form method="POST" id="workout-form">
+        <div class="form-grid">
+            <div class="form-group" style="grid-column: span 2;">
+                <label>Exercice</label>
+                <select name="exercise_id" id="ex-select" onchange="onExerciseChange(this)">
+                    {% set seen_cats = [] %}
+                    {% for ex in exercises %}
+                        {% set cat = ex['category'] or 'cardio' %}
+                        {% if cat not in seen_cats %}
+                            {% if seen_cats %}
+                            </optgroup>
+                            {% endif %}
+                            <optgroup label="{{ cat | capitalize }}">
+                            {% if seen_cats.append(cat) %}{% endif %}
+                        {% endif %}
+                        <option value="{{ ex['id'] }}" data-cat="{{ cat }}">
+                            {{ ex['name'] }} — {{ ex['calories_burn'] }} kcal/min
+                        </option>
+                    {% endfor %}
+                    {% if seen_cats %}</optgroup>{% endif %}
+                </select>
+            </div>
+
+            <!-- Duration (always visible, label changes) -->
+            <div class="form-group" id="f-duration">
+                <label id="lbl-duration">Durée (minutes)</label>
+                <input type="number" name="duration" min="1" placeholder="ex: 30" id="inp-duration">
+            </div>
+
+            <!-- Strength-only fields (hidden by default) -->
+            <div class="form-group" id="f-sets" style="display:none;">
+                <label>Séries</label>
+                <input type="number" name="sets" min="1" placeholder="ex: 4" value="4">
+            </div>
+            <div class="form-group" id="f-reps" style="display:none;">
+                <label>Reps / série</label>
+                <input type="number" name="reps_actual" min="1" placeholder="ex: 10">
+            </div>
+            <div class="form-group" id="f-weight" style="display:none;">
+                <label>Charge (kg)</label>
+                <input type="number" name="weight_used" step="0.5" min="0" placeholder="ex: 80">
+            </div>
+
+            <div class="form-group">
+                <label>Notes</label>
+                <input type="text" name="notes" placeholder="RPE, feeling...">
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">
+                    ➕ Enregistrer
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Add Custom Exercise -->
+<div class="card">
+    <details>
+        <summary style="cursor:pointer; font-weight:600; font-size:15px; color:var(--text);">
+            ⚙️ Ajouter / gérer les exercices
+        </summary>
+        <form method="POST" action="/exercises/add" style="margin-top:16px;">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" name="name" required placeholder="ex: Rameur">
+                </div>
+                <div class="form-group">
+                    <label>kcal / min</label>
+                    <input type="number" name="calories_burn" step="0.1" required placeholder="ex: 9">
+                </div>
+                <div class="form-group">
+                    <label>Catégorie</label>
+                    <select name="category">
+                        <option value="cardio">Cardio</option>
+                        <option value="musculation">Musculation</option>
+                        <option value="sport">Sport</option>
+                        <option value="flexibilité">Flexibilité</option>
+                    </select>
+                </div>
+                <div class="form-group" style="justify-content:flex-end;">
+                    <button type="submit" class="btn btn-success" style="width:100%;">Ajouter</button>
+                </div>
+            </div>
+        </form>
+
+        {% if exercises %}
+        <div style="margin-top:16px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Exercice</th>
+                        <th>Catégorie</th>
+                        <th>kcal/min</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for ex in exercises %}
+                <tr>
+                    <td>{{ ex['name'] }}</td>
+                    <td><span class="badge badge-gray">{{ ex['category'] }}</span></td>
+                    <td>{{ ex['calories_burn'] }}</td>
+                    <td>
+                        <form method="POST" action="/exercises/delete/{{ ex['id'] }}"
+                              onsubmit="return confirm('Supprimer {{ ex['name'] }} ?')">
+                            <button type="submit" class="btn btn-danger btn-sm">✕</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </details>
+</div>
+
+<!-- History -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">📋 Historique (30 derniers)</h3>
+    {% if workout_history %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Exercice</th>
+                    <th>Type</th>
+                    <th>Durée / Volume</th>
+                    <th>kcal</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for w in workout_history %}
+            <tr>
+                <td style="white-space:nowrap;">{{ w['day'] }}</td>
+                <td><strong>{{ w['name'] }}</strong></td>
+                <td>
+                    <span class="badge
+                        {% if w['category'] == 'cardio' %}badge-blue
+                        {% elif w['category'] == 'musculation' %}badge-purple
+                        {% elif w['category'] == 'sport' %}badge-green
+                        {% else %}badge-gray{% endif %}">
+                        {{ w['category'] }}
+                    </span>
+                </td>
+                <td>
+                    {% if w['category'] == 'musculation' and w['reps_actual'] %}
+                        {{ w['sets'] }}×{{ w['reps_actual'] }}
+                        {% if w['weight_used'] %} @ {{ w['weight_used'] }}kg{% endif %}
+                        <span style="font-size:12px; color:var(--text-muted);">({{ w['duration'] }}min)</span>
+                    {% else %}
+                        {{ w['duration'] }} min
+                    {% endif %}
+                </td>
+                <td><span class="badge badge-red">🔥 {{ w['calories_burned'] | int }}</span></td>
+                <td>
+                    <form method="POST" action="/workouts/delete/{{ w['id'] }}" style="display:inline;">
+                        <button type="submit" class="btn btn-danger btn-sm"
+                                onclick="return confirm('Supprimer ?')">✕</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color:var(--text-muted); text-align:center; padding:20px;">
+        Aucun entraînement enregistré.
+    </p>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function onExerciseChange(sel) {
+    const cat = sel.options[sel.selectedIndex].dataset.cat;
+    const isStrength = cat === 'musculation';
+
+    document.getElementById('f-sets').style.display   = isStrength ? '' : 'none';
+    document.getElementById('f-reps').style.display   = isStrength ? '' : 'none';
+    document.getElementById('f-weight').style.display = isStrength ? '' : 'none';
+
+    // Adapt duration label
+    document.getElementById('lbl-duration').textContent =
+        isStrength ? 'Durée séance (min)' : 'Durée (minutes)';
+    document.getElementById('inp-duration').placeholder =
+        isStrength ? 'ex: 45' : 'ex: 30';
+    document.getElementById('inp-duration').required = !isStrength;
+}
+
+// Init on page load
+onExerciseChange(document.getElementById('ex-select'));
+</script>
+{% endblock %}

@@ -1,69 +1,242 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Profil</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}Profil — FitTracker{% endblock %}
 
-<nav>
-    <strong>🏋️ Fitness Tracker</strong>
-    <div>
-        <a href="/">Home</a>
-        <a href="/food">Food</a>
-        <a href="/meals">Meals</a>
-        <a href="/profile">Profil</a>
-        <a href="/training">Training</a>
-    </div>
-</nav>
+{% block content %}
 
-<div class="container">
+<div class="page-header">
+    <h1>👤 Mon Profil</h1>
+</div>
 
+<div class="grid-2">
+
+    <!-- Form -->
     <div class="card">
-        <h2>👤 Profil corporel</h2>
+        <h3 style="margin-bottom:16px;">📝 Mise à jour</h3>
         <form method="POST">
-            <input name="weight" placeholder="Poids (kg)" required>
-            <input name="height" placeholder="Taille (cm)" required>
-            <input name="age" placeholder="Âge" required>
-            <input name="fat" placeholder="% Graisse" required>
-            <input name="muscle" placeholder="% Muscle" required>
-            <button type="submit">Calculer</button>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Poids (kg)</label>
+                    <input type="number" name="weight" step="0.1" required
+                           value="{{ weight or '' }}" placeholder="ex: 75">
+                </div>
+                <div class="form-group">
+                    <label>Taille (cm)</label>
+                    <input type="number" name="height" step="0.1" required
+                           value="{{ height or '' }}" placeholder="ex: 175">
+                </div>
+                <div class="form-group">
+                    <label>Âge</label>
+                    <input type="number" name="age" required
+                           value="{{ age or '' }}" placeholder="ex: 22">
+                </div>
+                <div class="form-group">
+                    <label>% Graisse</label>
+                    <input type="number" name="fat" step="0.1" required
+                           value="{{ fat or '' }}" placeholder="ex: 17">
+                </div>
+                <div class="form-group">
+                    <label>% Muscle</label>
+                    <input type="number" name="muscle" step="0.1" required
+                           value="{{ muscle or '' }}" placeholder="ex: 40">
+                </div>
+                <div class="form-group">
+                    <label>Genre</label>
+                    <select name="gender">
+                        <option value="male"   {% if gender == 'male'   %}selected{% endif %}>Homme</option>
+                        <option value="female" {% if gender == 'female' %}selected{% endif %}>Femme</option>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>Objectif</label>
+                    <select name="goal">
+                        <option value="maintain" {% if goal == 'maintain' %}selected{% endif %}>⚖️ Maintien</option>
+                        <option value="bulk"     {% if goal == 'bulk'     %}selected{% endif %}>📈 Prise de masse (+300 kcal)</option>
+                        <option value="cut"      {% if goal == 'cut'      %}selected{% endif %}>🔥 Sèche (-400 kcal)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <button type="submit" class="btn btn-primary" style="width:100%;">
+                        💾 Enregistrer
+                    </button>
+                </div>
+            </div>
         </form>
     </div>
 
-    {% if calories %}
-    <div class="card stats">
-        <div class="stat">
-            Calories / jour
-            <span>{{ calories }} kcal</span>
-        </div>
-        <div class="stat">
-            Protéines
-            <span>{{ protein }} g</span>
-        </div>
-        <div class="stat">
-            Glucides
-            <span>{{ carbs }} g</span>
-        </div>
-        <div class="stat">
-            Lipides
-            <span>{{ fats }} g</span>
-        </div>
-    </div>
+    <!-- Right column -->
+    <div>
+        {% if calories %}
+        <!-- BMI -->
+        <div class="card">
+            <h3 style="margin-bottom:14px;">📏 IMC (BMI)</h3>
+            <div style="display:flex; align-items:baseline; gap:12px;">
+                <span style="font-size:38px; font-weight:800;
+                    color:{% if bmi < 18.5 %}var(--info)
+                           {% elif bmi < 25 %}var(--success)
+                           {% elif bmi < 30 %}var(--warning)
+                           {% else %}var(--danger){% endif %};">{{ bmi }}</span>
+                <span class="badge
+                    {% if bmi < 18.5 %}badge-teal
+                    {% elif bmi < 25 %}badge-green
+                    {% elif bmi < 30 %}badge-yellow
+                    {% else %}badge-red{% endif %}">
+                    {{ bmi_label }}
+                </span>
+            </div>
 
-    <div class="card stats">
-        <div class="stat">
-            Graisse corporelle
-            <span>{{ kg_fat }} kg</span>
+            <div style="position:relative; margin:16px 0 6px;">
+                <div class="bmi-gradient"></div>
+                <div class="bmi-pointer" style="left:{{ bmi_pct }}%;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:8px;">
+                <span>Maigre</span><span>Normal</span><span>Surpoids</span><span>Obèse</span>
+            </div>
+            <div style="margin-top:10px; font-size:13px; color:var(--text-muted);">
+                Poids idéal : <strong style="color:var(--text);">{{ ideal_min }}–{{ ideal_max }} kg</strong>
+            </div>
         </div>
-        <div class="stat">
-            Masse musculaire
-            <span>{{ kg_muscle }} kg</span>
-        </div>
-    </div>
-    {% endif %}
 
+        <!-- Body Composition -->
+        <div class="card">
+            <h3 style="margin-bottom:14px;">🏗️ Composition</h3>
+            <div class="grid-3">
+                <div style="text-align:center; padding:10px; background:var(--bg); border-radius:10px;">
+                    <div style="font-size:22px; font-weight:800; color:var(--danger);">{{ kg_fat }}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">kg graisse</div>
+                    <div style="font-size:11px; color:var(--text-muted);">({{ fat }}%)</div>
+                </div>
+                <div style="text-align:center; padding:10px; background:var(--bg); border-radius:10px;">
+                    <div style="font-size:22px; font-weight:800; color:var(--primary);">{{ kg_muscle }}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">kg muscle</div>
+                    <div style="font-size:11px; color:var(--text-muted);">({{ muscle }}%)</div>
+                </div>
+                <div style="text-align:center; padding:10px; background:var(--bg); border-radius:10px;">
+                    <div style="font-size:22px; font-weight:800; color:var(--text-muted);">{{ kg_other }}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">kg autre</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
 </div>
 
-</body>
-</html>
+{% if calories %}
+<!-- Calorie Targets -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">🎯 Objectifs nutritionnels</h3>
+    <div class="grid-4">
+        <div class="stat-card">
+            <div class="stat-value">{{ calories }}</div>
+            <div class="stat-label">kcal / jour</div>
+            <div class="stat-sub">
+                {% if goal == 'bulk' %}+300 prise masse
+                {% elif goal == 'cut' %}-400 sèche
+                {% else %}maintien{% endif %}
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color:var(--primary);">{{ protein }}g</div>
+            <div class="stat-label">Protéines / jour</div>
+            <div class="stat-sub">{{ (protein * 4) }} kcal</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color:var(--warning);">{{ carbs }}g</div>
+            <div class="stat-label">Glucides / jour</div>
+            <div class="stat-sub">{{ (carbs * 4) }} kcal</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color:var(--danger);">{{ fats }}g</div>
+            <div class="stat-label">Lipides / jour</div>
+            <div class="stat-sub">{{ (fats * 9) }} kcal</div>
+        </div>
+    </div>
+
+    <div style="margin-top:16px; padding:14px 16px; background:var(--bg); border-radius:12px;
+                font-size:13px; color:var(--text-muted); line-height:2;">
+        🔥 BMR : <strong style="color:var(--text);">{{ bmr }} kcal</strong> &nbsp;|&nbsp;
+        ⚡ TDEE : <strong style="color:var(--text);">{{ tdee }} kcal</strong> (activité modérée) &nbsp;|&nbsp;
+        🎯 Objectif : <strong style="color:var(--text);">{{ calories }} kcal</strong>
+    </div>
+</div>
+{% endif %}
+
+<!-- Charts -->
+{% if weight_labels | length > 1 %}
+<div class="card">
+    <h3 style="margin-bottom:16px;">📉 Évolution du poids</h3>
+    <div class="chart-wrap">
+        <canvas id="weightChart"></canvas>
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:16px;">📊 % Graisse & Muscle</h3>
+    <div class="chart-wrap">
+        <canvas id="bodyCompChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if weight_labels | length > 1 %}
+<script>
+const labels = {{ weight_labels | tojson }};
+
+new Chart(document.getElementById('weightChart').getContext('2d'), {
+    type: 'line',
+    data: {
+        labels,
+        datasets: [{
+            label: 'Poids (kg)',
+            data: {{ weight_values | tojson }},
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37,99,235,0.08)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { grid: { color: '#f3f4f6' }, ticks: { callback: v => v + ' kg' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+
+new Chart(document.getElementById('bodyCompChart').getContext('2d'), {
+    type: 'line',
+    data: {
+        labels,
+        datasets: [
+            {
+                label: '% Graisse',
+                data: {{ fat_values | tojson }},
+                borderColor: '#ef4444',
+                fill: false, tension: 0.4, pointRadius: 4,
+            },
+            {
+                label: '% Muscle',
+                data: {{ muscle_values | tojson }},
+                borderColor: '#2563eb',
+                fill: false, tension: 0.4, pointRadius: 4,
+            }
+        ]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y: { grid: { color: '#f3f4f6' }, ticks: { callback: v => v + '%' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

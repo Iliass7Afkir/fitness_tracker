@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Progrès — FitTracker{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h1>📊 Mes Progrès</h1>
+</div>
+
+{% if not has_profile %}
+<div class="alert alert-warning">
+    ⚠️ Configure ton profil pour voir tes objectifs de référence.
+    <a href="/profile">Configurer →</a>
+</div>
+{% endif %}
+
+<!-- Average last 7 days -->
+<div class="grid-4" style="margin-bottom:20px;">
+    <div class="stat-card">
+        <div class="stat-value">{{ avg_cal }}</div>
+        <div class="stat-label">kcal moy. / jour</div>
+        {% if targets.calories %}
+        <div class="stat-sub" style="color:
+            {% if avg_cal < targets.calories * 0.8 %}var(--warning)
+            {% elif avg_cal <= targets.calories %}var(--success)
+            {% else %}var(--danger){% endif %};">
+            obj. {{ targets.calories }} kcal
+        </div>
+        {% endif %}
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--primary);">{{ avg_prot }}g</div>
+        <div class="stat-label">Protéines moy.</div>
+        {% if targets.protein %}
+        <div class="stat-sub">obj. {{ targets.protein }}g</div>
+        {% endif %}
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--warning);">{{ avg_carbs }}g</div>
+        <div class="stat-label">Glucides moy.</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--danger);">{{ avg_fats }}g</div>
+        <div class="stat-label">Lipides moy.</div>
+    </div>
+</div>
+
+<!-- Calorie History -->
+{% if cal_labels %}
+<div class="card">
+    <div class="card-header">
+        <h3>🔥 Calories — 30 jours</h3>
+        {% if targets.calories %}
+        <span class="badge badge-green">Objectif : {{ targets.calories }} kcal</span>
+        {% endif %}
+    </div>
+    <div class="chart-wrap">
+        <canvas id="calChart"></canvas>
+    </div>
+</div>
+
+<!-- Macro History -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">🧪 Macros — historique</h3>
+    <div class="chart-wrap">
+        <canvas id="macroChart"></canvas>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align:center; padding:40px;">
+    <p style="font-size:16px; color:var(--text-muted);">
+        Aucune donnée nutritionnelle disponible.
+    </p>
+    <p style="font-size:14px; color:var(--text-muted); margin-top:6px;">
+        Commence à enregistrer tes repas pour voir tes progrès ici.
+    </p>
+    <a href="/meals" class="btn btn-primary" style="margin-top:14px;">🍽️ Ajouter des repas</a>
+</div>
+{% endif %}
+
+<!-- Weight History -->
+{% if weight_labels | length > 1 %}
+<div class="card">
+    <h3 style="margin-bottom:16px;">⚖️ Évolution du poids & composition</h3>
+    <div class="chart-wrap">
+        <canvas id="weightChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+<!-- Calories Burned -->
+{% if burn_labels %}
+<div class="card">
+    <h3 style="margin-bottom:16px;">🏃 Calories brûlées — entraînements</h3>
+    <div class="chart-wrap">
+        <canvas id="burnChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if cal_labels %}
+// ── Calorie bar chart ──────────────────────────────────────
+const calTarget = {{ targets.calories or 0 }};
+new Chart(document.getElementById('calChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: {{ cal_labels | tojson }},
+        datasets: [{
+            label: 'Calories',
+            data: {{ cal_values | tojson }},
+            backgroundColor: {{ cal_values | tojson }}.map(v =>
+                calTarget && v > calTarget ? 'rgba(239,68,68,0.75)' : 'rgba(37,99,235,0.75)'
+            ),
+            borderRadius: 6,
+            borderSkipped: false,
+        }{% if targets.calories %}, {
+            label: 'Objectif',
+            data: Array({{ cal_labels | length }}).fill({{ targets.calories }}),
+            type: 'line',
+            borderColor: 'rgba(16,185,129,0.9)',
+            borderWidth: 2,
+            borderDash: [6, 4],
+            pointRadius: 0,
+            fill: false,
+        }{% endif %}]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+            legend: { display: {% if targets.calories %}true{% else %}false{% endif %} },
+            tooltip: { callbacks: { label: c => c.raw + ' kcal' } }
+        },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { callback: v => v + ' kcal' } },
+            x: { grid: { display: false }, ticks: { maxRotation: 45, font: { size: 11 } } }
+        }
+    }
+});
+
+// ── Macro line chart ────────────────────────────────────────
+new Chart(document.getElementById('macroChart').getContext('2d'), {
+    type: 'line',
+    data: {
+        labels: {{ cal_labels | tojson }},
+        datasets: [
+            {
+                label: 'Protéines (g)',
+                data: {{ prot_values | tojson }},
+                borderColor: '#2563eb', fill: false, tension: 0.4, pointRadius: 3,
+            },
+            {
+                label: 'Glucides (g)',
+                data: {{ carbs_values | tojson }},
+                borderColor: '#f59e0b', fill: false, tension: 0.4, pointRadius: 3,
+            },
+            {
+                label: 'Lipides (g)',
+                data: {{ fats_values | tojson }},
+                borderColor: '#ef4444', fill: false, tension: 0.4, pointRadius: 3,
+            },
+        ]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y: { grid: { color: '#f3f4f6' }, ticks: { callback: v => v + 'g' } },
+            x: { grid: { display: false }, ticks: { maxRotation: 45, font: { size: 11 } } }
+        }
+    }
+});
+{% endif %}
+
+{% if weight_labels | length > 1 %}
+new Chart(document.getElementById('weightChart').getContext('2d'), {
+    type: 'line',
+    data: {
+        labels: {{ weight_labels | tojson }},
+        datasets: [
+            {
+                label: 'Poids (kg)',
+                data: {{ weight_values | tojson }},
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16,185,129,0.08)',
+                fill: true, tension: 0.4, pointRadius: 5, yAxisID: 'y',
+            },
+            {
+                label: '% Graisse',
+                data: {{ fat_values | tojson }},
+                borderColor: '#ef4444',
+                fill: false, tension: 0.4, pointRadius: 4,
+                borderDash: [4, 2], yAxisID: 'y2',
+            },
+            {
+                label: '% Muscle',
+                data: {{ muscle_values | tojson }},
+                borderColor: '#2563eb',
+                fill: false, tension: 0.4, pointRadius: 4,
+                borderDash: [4, 2], yAxisID: 'y2',
+            },
+        ]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y:  { position: 'left',  grid: { color: '#f3f4f6' }, ticks: { callback: v => v + ' kg' } },
+            y2: { position: 'right', grid: { display: false },   ticks: { callback: v => v + '%' } },
+            x:  { grid: { display: false } }
+        }
+    }
+});
+{% endif %}
+
+{% if burn_labels %}
+new Chart(document.getElementById('burnChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: {{ burn_labels | tojson }},
+        datasets: [{
+            label: 'kcal brûlées',
+            data: {{ burn_values | tojson }},
+            backgroundColor: 'rgba(239,68,68,0.75)',
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw + ' kcal' } } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { callback: v => v + ' kcal' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

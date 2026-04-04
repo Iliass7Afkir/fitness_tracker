@@ -1,87 +1,215 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Mes repas</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <style>
-        body { font-family: Arial; background: #f4f4f9; margin:0; padding:0; }
-        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
-        .card { background:#fff; border-radius:10px; padding:20px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
-        h2,h3 { margin-top:0; color:#333; }
-        form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-        form label { width:120px; font-weight:bold; }
-        form select, form input { flex:1; padding:8px; border-radius:5px; border:1px solid #ccc; }
-        form button { padding:10px 20px; background:#4CAF50; color:white; border:none; border-radius:5px; cursor:pointer; transition:.3s; }
-        form button:hover { background:#45a049; }
-        table { width:100%; border-collapse:collapse; margin-top:15px; }
-        table th, table td { padding:12px; text-align:center; }
-        table th { background:#4CAF50; color:white; }
-        table tr:nth-child(even) { background:#f9f9f9; }
-        .total { font-weight:bold; margin-top:10px; }
-        @media (max-width:600px) { form { flex-direction:column; } form label { width:100%; } }
-    </style>
-</head>
-<body>
-<div class="container">
+{% extends "base.html" %}
+{% block title %}Mes Repas — FitTracker{% endblock %}
 
-    <div class="card">
-        <h2>Ajouter un repas</h2>
-        <form method="POST">
-            <label>Aliment:</label>
-            <select name="food_id" required>
-    {% for food in foods %}
-        <option value="{{ food['id'] }}">{{ food['name'] }} - {{ food['calories'] }} kcal / 100g</option>
-    {% endfor %}
-</select>
+{% block content %}
 
-
-            <label>Quantité (g):</label>
-            <input type="number" name="quantity" step="any" required>
-
-            <button type="submit">Ajouter</button>
-        </form>
-        <form method="POST" action="/meals/reset" onsubmit="return confirm('Voulez-vous vraiment supprimer tous les repas du jour ?');">
-    <button type="submit" class="reset-btn">Réinitialiser repas du jour</button>
-</form>
-
+<div class="page-header">
+    <h1>🍽️ Mes Repas</h1>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <input type="date" value="{{ selected_date }}"
+               onchange="window.location='/meals?date='+this.value"
+               style="padding:8px 11px; border:1.5px solid var(--border); border-radius:9px; font-size:14px; font-family:inherit;">
     </div>
+</div>
 
-    <div class="card">
-        <h3>Repas du jour</h3>
-        {% if meals_today %}
-        <table>
-            <tr>
-                <th>Aliment</th>
-                <th>Quantité (g)</th>
-                <th>Calories</th>
-                <th>Protéines</th>
-                <th>Glucides</th>
-                <th>Lipides</th>
-            </tr>
-            {% for m in meals_today %}
-            <tr>
-                <td>{{ m['name'] }}</td>
-                <td>{{ m['quantity'] }}</td>
-                <td>{{ (m['calories']*m['quantity']/100)|round(2) }}</td>
-                <td>{{ (m['protein']*m['quantity']/100)|round(2) }}</td>
-                <td>{{ (m['carbs']*m['quantity']/100)|round(2) }}</td>
-                <td>{{ (m['fats']*m['quantity']/100)|round(2) }}</td>
-            </tr>
-            {% endfor %}
-        </table>
-
-        <div class="total">
-            <p>Calories totales: {{ total_cal }} kcal</p>
-            <p>Protéines totales: {{ total_protein }} g</p>
-            <p>Glucides totales: {{ total_carbs }} g</p>
-            <p>Lipides totales: {{ total_fats }} g</p>
+<!-- Add Meal Form -->
+<div class="card">
+    <h3 style="margin-bottom:16px;">➕ Ajouter un aliment</h3>
+    <form method="POST">
+        <div class="form-grid">
+            <div class="form-group" style="grid-column: span 2;">
+                <label>Rechercher un aliment</label>
+                <input type="text" id="food-search" placeholder="Taper pour filtrer..."
+                       oninput="filterSelect(this.value)" autocomplete="off">
+            </div>
+            <div class="form-group" style="grid-column: span 2;">
+                <label>Aliment</label>
+                <select name="food_id" id="food-select" size="5"
+                        style="height:auto; border-radius:10px;">
+                    {% for f in foods %}
+                    <option value="{{ f['id'] }}" data-name="{{ f['name'] | lower }}">
+                        {{ f['name'] }} — {{ f['calories'] }} kcal | P {{ f['protein'] }}g  C {{ f['carbs'] }}g  L {{ f['fats'] }}g
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Quantité (g)</label>
+                <input type="number" name="quantity" step="any" min="1" required placeholder="ex: 150">
+            </div>
+            <div class="form-group">
+                <label>Type de repas</label>
+                <select name="meal_type">
+                    <option value="petit-dejeuner">🌅 Petit-déjeuner</option>
+                    <option value="dejeuner">☀️ Déjeuner</option>
+                    <option value="diner">🌙 Dîner</option>
+                    <option value="collation">🍎 Collation</option>
+                    <option value="post-workout">💪 Post-workout</option>
+                    <option value="other">🍽️ Autre</option>
+                </select>
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">➕ Ajouter</button>
+            </div>
         </div>
-        {% else %}
-            <p>Aucun repas ajouté aujourd'hui.</p>
+    </form>
+</div>
+
+<!-- Bilan du jour -->
+{% if meals_today %}
+<div class="card">
+    <h3 style="margin-bottom:16px;">📊 Bilan du {{ selected_date }}</h3>
+    <div class="progress-wrap">
+        <div class="progress-label">
+            <strong>🔥 Calories</strong>
+            <span>{{ total_cal }} / {{ target_cal }} kcal</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill {% if cal_pct > 100 %}red{% elif cal_pct >= 80 %}green{% else %}yellow{% endif %}"
+                 style="width:{{ cal_pct }}%"></div>
+        </div>
+    </div>
+    <div class="progress-wrap">
+        <div class="progress-label">
+            <strong>💪 Protéines</strong>
+            <span>{{ total_protein }}g / {{ target_protein }}g</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill blue" style="width:{{ protein_pct }}%"></div>
+        </div>
+    </div>
+    <div class="progress-wrap">
+        <div class="progress-label">
+            <strong>⚡ Glucides</strong>
+            <span>{{ total_carbs }}g / {{ target_carbs }}g</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill yellow" style="width:{{ carbs_pct }}%"></div>
+        </div>
+    </div>
+    <div class="progress-wrap">
+        <div class="progress-label">
+            <strong>🥑 Lipides</strong>
+            <span>{{ total_fats }}g / {{ target_fats }}g</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill red" style="width:{{ fats_pct }}%"></div>
+        </div>
+    </div>
+    {% if total_fiber > 0 %}
+    <div class="progress-wrap">
+        <div class="progress-label">
+            <strong>🌿 Fibres</strong>
+            <span>{{ total_fiber }}g / 25g</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill teal"
+                 style="width:{{ [total_fiber * 4, 100] | min | int }}%"></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="macro-chips">
+        <span class="macro-chip protein">💪 {{ total_protein }}g</span>
+        <span class="macro-chip carbs">⚡ {{ total_carbs }}g</span>
+        <span class="macro-chip fats">🥑 {{ total_fats }}g</span>
+        {% if total_fiber > 0 %}
+        <span class="macro-chip fiber">🌿 {{ total_fiber }}g fibres</span>
         {% endif %}
     </div>
-
 </div>
-</body>
-</html>
+{% endif %}
+
+<!-- Meals grouped by type -->
+{% set type_map = [
+    ('petit-dejeuner', '🌅 Petit-déjeuner'),
+    ('dejeuner',       '☀️ Déjeuner'),
+    ('diner',          '🌙 Dîner'),
+    ('collation',      '🍎 Collation'),
+    ('post-workout',   '💪 Post-workout'),
+    ('other',          '🍽️ Autre'),
+] %}
+
+{% for mtype, label in type_map %}
+{% if mtype in meal_groups %}
+<div class="card">
+    <div class="card-header">
+        <h3>{{ label }}</h3>
+        {% set gcal = meal_groups[mtype] | sum(attribute='calories') %}
+        <span class="badge badge-gray">
+            {{ (meal_groups[mtype] | map(attribute='calories') | list | sum) | round | int }} kcal groupe
+        </span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Aliment</th>
+                    <th>Qté (g)</th>
+                    <th>kcal</th>
+                    <th>Prot</th>
+                    <th>Gluc</th>
+                    <th>Lip</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for m in meal_groups[mtype] %}
+            {% set q = m['quantity'] %}
+            <tr>
+                <td><strong>{{ m['name'] }}</strong></td>
+                <td>{{ q }}</td>
+                <td>{{ (m['calories'] * q / 100) | round(1) }}</td>
+                <td>{{ (m['protein']  * q / 100) | round(1) }}</td>
+                <td>{{ (m['carbs']    * q / 100) | round(1) }}</td>
+                <td>{{ (m['fats']     * q / 100) | round(1) }}</td>
+                <td>
+                    <form method="POST" action="/meals/delete/{{ m['id'] }}" style="display:inline;">
+                        <button type="submit" class="btn btn-danger btn-sm"
+                                onclick="return confirm('Supprimer ?')">✕</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% if not meals_today %}
+<div class="card" style="text-align:center; padding:40px 20px;">
+    <p style="font-size:16px; color:var(--text-muted);">Aucun repas pour ce jour.</p>
+    <p style="font-size:14px; color:var(--text-muted); margin-top:6px;">
+        Utilise le formulaire ci-dessus pour ajouter tes aliments.
+    </p>
+</div>
+{% else %}
+<div style="text-align:right; margin-bottom:24px;">
+    <form method="POST" action="/meals/reset"
+          onsubmit="return confirm('Supprimer TOUS les repas du {{ selected_date }} ?');">
+        <input type="hidden" name="date" value="{{ selected_date }}">
+        <button type="submit" class="btn btn-danger">🗑️ Effacer tous les repas du jour</button>
+    </form>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterSelect(q) {
+    const sel = document.getElementById('food-select');
+    q = q.toLowerCase().trim();
+    Array.from(sel.options).forEach(opt => {
+        opt.style.display = (!q || opt.dataset.name.includes(q)) ? '' : 'none';
+    });
+    // Auto-select first visible
+    if (q) {
+        const first = Array.from(sel.options).find(o => o.style.display !== 'none');
+        if (first) first.selected = true;
+    }
+}
+</script>
+{% endblock %}
