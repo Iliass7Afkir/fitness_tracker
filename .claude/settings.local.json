@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sqlite3 /c/fitness_tracker/database.db \".tables\")",
+      "Bash(sqlite3 /c/fitness_tracker/database.db \"SELECT * FROM food;\")",
+      "Bash(sqlite3 /c/fitness_tracker/database.db \"SELECT * FROM body_stats;\")",
+      "Bash(sqlite3 /c/fitness_tracker/database.db \"SELECT * FROM exercises;\")",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}
